@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+*.egg
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual env
+.venv/
+venv/
+env/
+
+# 数据与缓存（运行时生成）
+data/state.json
+data/papers.json
+data/translations.json
+data/*.log
+logs/
+
+# 编辑器
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+
+# S2 缓存
+.cache/
+
+# 测试
+.pytest_cache/
+.coverage
+htmlcov/

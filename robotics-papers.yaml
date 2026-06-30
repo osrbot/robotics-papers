@@ -1,0 +1,198 @@
+# robotics-papers skill 配置文件
+# 抓取机器人顶会/顶刊论文的后端服务
+
+# 顶级会议 + 期刊清单
+# 来源：DBLP (https://dblp.org)
+venues:
+  conferences:
+    - name: ICRA
+      full_name: "IEEE International Conference on Robotics and Automation"
+      dblp_toc: "conf/icra/icra{year}.bht"     # 优先 toc 查询
+      dblp_venue: "ICRA"                          # 备选 venue 查询
+      arxiv_categories: ["cs.RO"]
+      type: conference
+    - name: IROS
+      full_name: "IEEE/RSJ International Conference on Intelligent Robots and Systems"
+      dblp_toc: "conf/iros/iros{year}.bht"
+      dblp_venue: "IROS"
+      arxiv_categories: ["cs.RO"]
+      type: conference
+    - name: RSS
+      full_name: "Robotics: Science and Systems"
+      dblp_toc: "conf/rss/rss{year}.bht"
+      dblp_venue: "RSS"
+      arxiv_categories: ["cs.RO"]
+      type: conference
+    - name: CoRL
+      full_name: "Conference on Robot Learning"
+      dblp_toc: "conf/corl/corl{year}.bht"
+      dblp_venue: "CoRL"
+      arxiv_categories: ["cs.RO", "cs.LG"]
+      type: conference
+    - name: Humanoids
+      full_name: "IEEE-RAS International Conference on Humanoid Robots"
+      dblp_toc: "conf/humanoids/humanoids{year}.bht"
+      dblp_venue: "Humanoids"
+      arxiv_categories: ["cs.RO"]
+      type: conference
+
+  journals:
+    - name: T-RO
+      full_name: "IEEE Transactions on Robotics"
+      dblp_toc: "journals/trob/trob{year}.bht"   # 期刊 toc 是卷号，不是年份
+      dblp_venue: "T-RO"
+      arxiv_categories: ["cs.RO"]
+      type: journal
+      # 期刊 toc 是按卷号，需用 venue+year 模式（DBLP search API）
+      toc_usable: false
+      # DBLP 期刊检索不完善（T-RO toc 500, venue query 返回空），需 OpenAlex 支持
+      # v0.1 暂禁用，后续集成 OpenAlex 后启用
+      enabled: false
+    - name: RA-L
+      full_name: "IEEE Robotics and Automation Letters"
+      dblp_toc: "journals/ral/ral{year}.bht"
+      dblp_venue: "RA-L"
+      arxiv_categories: ["cs.RO"]
+      type: journal
+      toc_usable: false
+      enabled: false
+    - name: IJRR
+      full_name: "International Journal of Robotics Research"
+      dblp_toc: "journals/ijrr/ijrr{year}.bht"
+      dblp_venue: "IJRR"
+      arxiv_categories: ["cs.RO"]
+      type: journal
+      toc_usable: false
+      enabled: false
+
+# 研究兴趣关键词（用于相关性过滤 + 评分）
+keywords:
+  # 操作 / 运动
+  - "manipulation"
+  - "grasping"
+  - "motion planning"
+  - "trajectory optimization"
+  - "legged locomotion"
+  - "navigation"
+  - "SLAM"
+  - "mapping"
+  - "perception"
+  - "sensing"
+  # 机器人形态
+  - "humanoid"
+  - "soft robot"
+  - "mobile robot"
+  - "aerial robot"
+  - "swarm"
+  - "multi-robot"
+  # 学习 / 智能
+  - "reinforcement learning"
+  - "imitation learning"
+  - "robot learning"
+  - "policy learning"
+  - "sim-to-real"
+  - "embodied AI"
+  - "vision-language-action"
+  - "VLA"
+  - "manipulation policy"
+  # 任务 / 应用
+  - "assembly"
+  - "teleoperation"
+  - "dexterous"
+  - "whole-body control"
+  - "bimanual"
+
+# 排除关键词（标题里出现就过滤掉）
+excluded_keywords:
+  - "survey"
+  - "review"
+  - "tutorial"
+  - "workshop"
+  - "position paper"
+  - "extended abstract"
+  - "demo:"
+  - "demo "
+  - "retracted"
+
+# 默认搜索参数
+defaults:
+  year: 2025
+  top_n: 10
+  # 默认抓哪些 venue（可用 CLI --venues 覆盖）
+  # T-RO/RA-L/IJRR 暂未启用（DBLP 期刊支持不完善，后续集成 OpenAlex）
+  venues: ["ICRA", "IROS", "RSS", "CoRL", "Humanoids"]
+  # 单 venue 最多拉多少篇（DBLP search API 限制 1000/页）
+  max_per_venue: 500
+
+# 评分权重（顶会场景下年份已指定，无需新近性维度）
+scoring:
+  relevance_weight: 0.40
+  popularity_weight: 0.40
+  quality_weight: 0.20
+  # influential citation 满分基准（>=此数视为满分）
+  influential_citation_full_score: 100
+  # 普通 citation 满分基准
+  normal_citation_full_score: 200
+
+# Semantic Scholar 配置
+semantic_scholar:
+  base_url: "https://api.semanticscholar.org/graph/v1"
+  search_endpoint: "/paper/search"
+  paper_endpoint: "/paper"
+  batch_endpoint: "/paper/batch"
+  api_key: null                  # 可选：填入 S2 API key 提升速率
+  rate_limit_wait_seconds: 30    # 遇到 429 等待秒数
+  request_interval: 1.2          # 每次请求间隔（免费层 ~1 req/s，设置保守些避免 429）
+  max_429_retries: 2             # 连续 429 几次后跳过剩余论文（避免无限等待）
+  # S2 补全的候选上限（先标题预评分取前 N 再补全 abstract，控制 API 调用量）
+  top_candidates_for_enrichment: 20
+  fields: "title,abstract,tldr,citationCount,influentialCitationCount,externalIds,url,authors,authors.affiliations,year,venue,fieldsOfStudy,publicationDate"
+
+# 状态管理（去重）
+state:
+  # 已推送论文 ID 持久化文件
+  file: "data/state.json"
+  # 同一篇论文的"指纹"：dblp_key 或 doi 或 arxiv_id
+  id_field_priority: ["dblp_key", "doi", "arxiv_id", "title_norm"]
+
+# 摘要翻译配置
+translation:
+  enabled: false                  # 默认关闭（需要外部 LLM 接入）
+  # 翻译器：openai / anthropic / ollama / none
+  provider: none
+  # openai:
+  #   base_url: "https://api.openai.com/v1"
+  #   model: "gpt-4o-mini"
+  #   api_key: "${OPENAI_API_KEY}"
+  # anthropic:
+  #   model: "claude-3-5-haiku-20241022"
+  #   api_key: "${ANTHROPIC_API_KEY}"
+  # ollama:
+  #   base_url: "http://localhost:11434"
+  #   model: "qwen2.5"
+  # 目标语言
+  target_lang: "zh"
+  # 缓存翻译结果
+  cache_file: "data/translations.json"
+
+# 输出 sink
+sinks:
+  # 默认输出 JSON 文件
+  file:
+    enabled: true
+    path: "data/papers.json"
+    # 每次是否覆盖（false = 追加）
+    overwrite: true
+  # 飞书群推送（可选）
+  feishu:
+    enabled: false
+    chat_id: null
+    # 推送格式：text / card
+    format: card
+    # 一次最多推送多少篇（避免刷屏）
+    max_per_message: 8
+
+# 日志
+logging:
+  level: "INFO"     # DEBUG / INFO / WARNING / ERROR
+  file: null         # null = stderr
