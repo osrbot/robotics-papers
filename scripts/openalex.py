@@ -59,6 +59,8 @@ def search_openalex_journal(
     interval = cfg.get("request_interval", 0.2)
     select = cfg.get("select")
     mailto = cfg.get("mailto")
+    api_key = cfg.get("api_key")
+    api_key_header = cfg.get("api_key_header", "X-API-Key")
 
     # 过滤条件
     filters = [
@@ -81,7 +83,11 @@ def search_openalex_journal(
 
     papers: list[dict[str, Any]] = []
     try:
-        resp = requests.get(url, headers={"User-Agent": "robotics-papers/0.1"}, timeout=30)
+        headers = {"User-Agent": "robotics-papers/0.1"}
+        if api_key:
+            headers[api_key_header] = api_key
+            logger.info("[OpenAlex] 使用 API key (header: %s)", api_key_header)
+        resp = requests.get(url, headers=headers, timeout=30)
         if resp.status_code != 200:
             logger.warning("[OpenAlex] %s %d HTTP %d", venue.get("name"), year, resp.status_code)
             return []
