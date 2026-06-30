@@ -11,6 +11,7 @@ from typing import Any
 import yaml
 
 from . import __version__
+from .openalex import search_openalex_journal
 from .scoring import score_papers
 from .sources import enrich_with_s2, search_dblp_venue
 from .state import filter_new, load_state, mark_pushed, save_state
@@ -32,6 +33,22 @@ def get_venue(cfg: dict[str, Any], name: str) -> dict[str, Any] | None:
         if v["name"].upper() == name.upper():
             return v
     return None
+
+
+def fetch_venue_papers(venue: dict[str, Any], year: int, cfg: dict[str, Any], max_results: int) -> list[dict[str, Any]]:
+    """根据 venue 类型选择数据源.
+
+    - conference: DBLP
+    - journal: OpenAlex（DBLP 期刊支持不完善）
+    """
+    v_type = venue.get("type", "conference")
+    if v_type == "journal":
+        if not venue.get("enabled", True):
+            logger.info("期刊 %s 未启用（enabled=false）", venue["name"])
+            return []
+        oa_cfg = cfg.get("openalex", {})
+        return search_openalex_journal(venue, year, oa_cfg, max_results=max_results)
+    return search_dblp_venue(venue, year, max_results=max_results)
 
 
 def search(
@@ -60,23 +77,27 @@ def search(
     for vname in venues:
         v = get_venue(cfg, vname)
         if v:
-            venue_objs.append(v)
+            if v.get("enabled", True):
+                venue_objs.append(v)
+            else:
+                logger.info("跳过未启用的 venue: %s", vname)
         else:
             logger.warning("未知会议/期刊: %s", vname)
 
-    # 1. DBLP 拉取
+    # 1. 按 venue 类型选择数据源拉取（会议走 DBLP，期刊走 OpenAlex）
     all_papers: list[dict[str, Any]] = []
     seen_keys: set[str] = set()
     for v in venue_objs:
-        papers = search_dblp_venue(v, year, max_results=defaults.get("max_per_venue", 1000))
+        papers = fetch_venue_papers(v, year, cfg, defaults.get("max_per_venue", 500))
         for p in papers:
-            k = p.get("dblp_key") or p.get("title_norm")
+            # 论文指纹：dblp_key / doi / openalex_id
+            k = p.get("dblp_key") or p.get("doi") or p.get("openalex_id") or p.get("title_norm")
             if k in seen_keys:
                 continue
             seen_keys.add(k)
             all_papers.append(p)
     total_found = len(all_papers)
-    logger.info("DBLP 共拉取 %d 篇", total_found)
+    logger.info("拉取共 %d 篇（会议 DBLP + 期刊 OpenAlex）", total_found)
 
     # 2. 关键词轻量过滤（粗筛，按标题）
     keywords = cfg.get("keywords", [])

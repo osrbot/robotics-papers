@@ -39,15 +39,14 @@ venues:
   journals:
     - name: T-RO
       full_name: "IEEE Transactions on Robotics"
-      dblp_toc: "journals/trob/trob{year}.bht"   # 期刊 toc 是卷号，不是年份
+      dblp_toc: "journals/trob/trob{year}.bht"
       dblp_venue: "T-RO"
       arxiv_categories: ["cs.RO"]
       type: journal
-      # 期刊 toc 是按卷号，需用 venue+year 模式（DBLP search API）
       toc_usable: false
-      # DBLP 期刊检索不完善（T-RO toc 500, venue query 返回空），需 OpenAlex 支持
-      # v0.1 暂禁用，后续集成 OpenAlex 后启用
-      enabled: false
+      # OpenAlex 是期刊的主数据源（DBLP 期刊检索不完善）
+      openalex_source_id: "S144620930"
+      enabled: true
     - name: RA-L
       full_name: "IEEE Robotics and Automation Letters"
       dblp_toc: "journals/ral/ral{year}.bht"
@@ -55,7 +54,8 @@ venues:
       arxiv_categories: ["cs.RO"]
       type: journal
       toc_usable: false
-      enabled: false
+      openalex_source_id: "S4210169774"
+      enabled: true
     - name: IJRR
       full_name: "International Journal of Robotics Research"
       dblp_toc: "journals/ijrr/ijrr{year}.bht"
@@ -63,7 +63,8 @@ venues:
       arxiv_categories: ["cs.RO"]
       type: journal
       toc_usable: false
-      enabled: false
+      openalex_source_id: "S73484101"
+      enabled: true
 
 # 研究兴趣关键词（用于相关性过滤 + 评分）
 keywords:
@@ -119,8 +120,8 @@ defaults:
   year: 2025
   top_n: 10
   # 默认抓哪些 venue（可用 CLI --venues 覆盖）
-  # T-RO/RA-L/IJRR 暂未启用（DBLP 期刊支持不完善，后续集成 OpenAlex）
-  venues: ["ICRA", "IROS", "RSS", "CoRL", "Humanoids"]
+  # T-RO/RA-L/IJRR 现通过 OpenAlex 拉取
+  venues: ["ICRA", "IROS", "RSS", "CoRL", "Humanoids", "T-RO", "RA-L", "IJRR"]
   # 单 venue 最多拉多少篇（DBLP search API 限制 1000/页）
   max_per_venue: 500
 
@@ -148,6 +149,16 @@ semantic_scholar:
   top_candidates_for_enrichment: 20
   fields: "title,abstract,tldr,citationCount,influentialCitationCount,externalIds,url,authors,authors.affiliations,year,venue,fieldsOfStudy,publicationDate"
 
+# OpenAlex 配置（期刊数据源 + 备用）
+openalex:
+  base_url: "https://api.openalex.org"
+  # 礼貌池：填邮箱可获得更高的速率（10 → 100 req/s）
+  mailto: null
+  request_interval: 0.2          # 免费层 10 req/s
+  per_page: 50
+  # 选择字段（减小 payload）
+  select: "id,doi,title,authorships,abstract_inverted_index,cited_by_count,publication_year,primary_location,open_access,locations"
+
 # 状态管理（去重）
 state:
   # 已推送论文 ID 持久化文件
@@ -157,9 +168,16 @@ state:
 
 # 摘要翻译配置
 translation:
-  enabled: false                  # 默认关闭（需要外部 LLM 接入）
-  # 翻译器：openai / anthropic / ollama / none
-  provider: none
+  enabled: true                   # 默认启用（需配置 provider 的 api_key）
+  # provider 可选：MiniMax (默认) / openai / anthropic / ollama / none
+  provider: MiniMax
+  # MiniMax 配置（OpenAI 兼容，可走 https://api.minimaxi.com/v1）
+  MiniMax:
+    base_url: "https://api.minimaxi.com/v1"
+    model: "MiniMax-Text-01"
+    # api_key 不填默认从 env 读 MINIMAX_API_KEY
+    # api_key: "***}"
+    api_key_env: "MINIMAX_API_KEY"
   # openai:
   #   base_url: "https://api.openai.com/v1"
   #   model: "gpt-4o-mini"
@@ -172,7 +190,7 @@ translation:
   #   model: "qwen2.5"
   # 目标语言
   target_lang: "zh"
-  # 缓存翻译结果
+  # 缓存翻译结果（避免重复调用 LLM）
   cache_file: "data/translations.json"
 
 # 输出 sink
